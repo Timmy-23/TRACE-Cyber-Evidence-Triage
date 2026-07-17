@@ -3,6 +3,7 @@ import Timeline from "./Timeline";
 import CasePanel from "./CasePanel";
 import History from "./History";
 import Duplicates from "./Duplicates";
+import PreviewPanel from "./PreviewPanel";
 
 const OPP_BLUE = "#003B71";
 const OPP_GOLD = "#C8A84B";
@@ -445,6 +446,17 @@ const runIngest = () => {
             <div>Modified: {item.modified_at ? new Date(item.modified_at).toLocaleString() : "—"}</div>
           </div>
         </div>
+
+        {/* File preview — full width */}
+<div style={{ gridColumn: "1 / -1" }}>
+  <div style={{ fontSize: 11, fontWeight: 600, color: "#888", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6 }}>
+    File preview
+  </div>
+  <PreviewPanel itemId={item.id} />
+</div>
+
+{/* Notes field — full width */}
+<div style={{ gridColumn: "1 / -1" }}></div>
 
         {/* Notes field — full width */}
         <div style={{ gridColumn: "1 / -1" }}>

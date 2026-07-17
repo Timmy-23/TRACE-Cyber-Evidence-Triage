@@ -379,4 +379,79 @@ def get_duplicates():
         ORDER BY dupe_count DESC
     ''').fetchall()
     conn.close()
-    return jsonify([dict(r) for r in rows])
+    return jsonify([dict(r) for r in rows])    row = conn.execute('SELECT * FROM evidence WHERE id=?', (item_id,)).fetchone()
+    conn.close()
+
+    if not row:
+        return jsonify({'error': 'File not found'}), 404
+
+    row = dict(row)
+    file_type = row['file_type']
+    filename  = row['filename']
+
+    # Search for the file across common locations
+    search_dirs = [
+        Path('../sample_data'),
+        Path('.'),
+    ]
+
+    # Also check if we can find it from scan history
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    session = conn.execute(
+        'SELECT folder_path FROM scan_history WHERE id=?',
+        (row.get('scan_session_id', 0),)
+    ).fetchone()
+    conn.close()
+
+    if session:
+        search_dirs.insert(0, Path(session['folder_path']))
+
+    filepath = None
+    for d in search_dirs:
+        candidate = d / filename
+        if candidate.exists():
+            filepath = candidate
+            break
+
+    if not filepath:
+        return jsonify({'type': 'text', 'content': row.get('text_preview', '[File not found on disk]')})
+
+    try:
+        if file_type in ('jpg', 'jpeg', 'png'):
+            import base64
+            with open(filepath, 'rb') as f:
+                encoded = base64.b64encode(f.read()).decode()
+            mime = 'image/jpeg' if file_type in ('jpg', 'jpeg') else 'image/png'
+            return jsonify({'type': 'image', 'content': f'data:{mime};base64,{encoded}'})
+
+        elif file_type == 'pdf':
+            reader = pypdf.PdfReader(str(filepath))
+            text = '\n\n'.join(
+                f'--- Page {i+1} ---\n{page.extract_text() or ""}'
+                for i, page in enumerate(reader.pages[:5])
+            )
+            return jsonify({'type': 'text', 'content': text or '[No text extractable from PDF]'})
+
+        elif file_type == 'csv':
+            import csv as csv_module
+            with open(filepath, 'r', errors='ignore') as f:
+                reader = csv_module.reader(f)
+                rows = [row for row, _ in zip(reader, range(20))]
+            return jsonify({'type': 'csv', 'content': rows})
+
+        elif file_type in ('txt', 'log'):
+            with open(filepath, 'r', errors='ignore') as f:
+                content = f.read(4000)
+            return jsonify({'type': 'text', 'content': content})
+
+        elif file_type == 'docx':
+            doc = docx.Document(str(filepath))
+            content = '\n\n'.join(p.text for p in doc.paragraphs if p.text.strip())
+            return jsonify({'type': 'text', 'content': content[:4000] or '[No text found]'})
+
+        else:
+            return jsonify({'type': 'text', 'content': row.get('text_preview', '[Preview not available]')})
+
+    except Exception as e:
+        return jsonify({'type': 'text', 'content': f'[Preview error: {e}]'})
