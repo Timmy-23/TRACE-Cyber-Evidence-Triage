@@ -379,7 +379,12 @@ def get_duplicates():
         ORDER BY dupe_count DESC
     ''').fetchall()
     conn.close()
-    return jsonify([dict(r) for r in rows])    row = conn.execute('SELECT * FROM evidence WHERE id=?', (item_id,)).fetchone()
+    return jsonify([dict(r) for r in rows])
+@ingest_bp.route('/api/evidence/<int:item_id>/preview', methods=['GET'])
+def preview_file(item_id):
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    row = conn.execute('SELECT * FROM evidence WHERE id=?', (item_id,)).fetchone()
     conn.close()
 
     if not row:
