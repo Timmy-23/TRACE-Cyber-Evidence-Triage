@@ -15,6 +15,7 @@ scan_progress = {'current': 0, 'total': 0, 'filename': '', 'running': False}
 
 ingest_bp = Blueprint('ingest', __name__)
 
+
 DB_PATH = 'forensic.db'
 def init_db():
     conn = sqlite3.connect(DB_PATH)
@@ -37,6 +38,12 @@ def init_db():
             analyst_notes   TEXT DEFAULT '',
             ingested_at     TEXT,
             scan_session_id INTEGER
+        )
+    ''')
+    conn.execute('''
+        CREATE TABLE IF NOT EXISTS keywords (
+            id       INTEGER PRIMARY KEY,
+            words    TEXT DEFAULT ''
         )
     ''')
     conn.execute('''
@@ -149,7 +156,7 @@ def ingest_folder():
 
     if not os.path.isdir(folder):
         return jsonify({'error': 'Folder not found'}), 400
-
+    
     supported = {'pdf', 'txt', 'csv', 'log', 'docx', 'jpg', 'jpeg', 'png'}
 
     # Count total files first
@@ -194,6 +201,23 @@ def ingest_folder():
         relevance, category, summary, entities = ai_screen(
             filepath.name, ext, text, exif_data
         )
+
+        # ── Keyword override ─────────────────────────────────
+        conn_kw = sqlite3.connect(DB_PATH)
+        kw_row = conn_kw.execute('SELECT words FROM keywords WHERE id=1').fetchone()
+        conn_kw.close()
+        triggered_keyword = None
+        if kw_row and kw_row[0].strip():
+            kw_list = [w.strip().lower() for w in kw_row[0].split(',') if w.strip()]
+            searchable = (filepath.name + ' ' + text + ' ' + summary).lower()
+            for kw in kw_list:
+                if kw in searchable:
+                    triggered_keyword = kw
+                    relevance = 'High'
+                    break
+        if triggered_keyword:
+            summary = f'[KEYWORD: {triggered_keyword}] {summary}'
+        # ─────────────────────────────────────────────────────
 
         conn.execute('''
             INSERT INTO evidence
@@ -460,3 +484,30 @@ def preview_file(item_id):
 
     except Exception as e:
         return jsonify({'type': 'text', 'content': f'[Preview error: {e}]'})
+@ingest_bp.route('/api/keywords', methods=['GET'])
+def get_keywords():
+    conn = sqlite3.connect(DB_PATH)
+    conn.execute('''
+        CREATE TABLE IF NOT EXISTS keywords (
+            id INTEGER PRIMARY KEY, words TEXT DEFAULT ''
+        )
+    ''')
+    row = conn.execute('SELECT words FROM keywords WHERE id = 1').fetchone()
+    conn.close()
+    words = row[0] if row else ''
+    return jsonify({ 'words': words })
+
+@ingest_bp.route('/api/keywords', methods=['POST'])
+def save_keywords():
+    words = request.json.get('words', '')
+    conn = sqlite3.connect(DB_PATH)
+    conn.execute('''
+        CREATE TABLE IF NOT EXISTS keywords (
+            id INTEGER PRIMARY KEY, words TEXT DEFAULT ''
+        )
+    ''')
+    conn.execute('DELETE FROM keywords')
+    conn.execute('INSERT INTO keywords (id, words) VALUES (1, ?)', (words,))
+    conn.commit()
+    conn.close()
+    return jsonify({ 'ok': True })

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import Timeline from "./Timeline";
 import CasePanel from "./CasePanel";
 import History from "./History";
+import KeywordPanel from "./KeywordPanel";
 import Duplicates from "./Duplicates";
 import PreviewPanel from "./PreviewPanel";
 
@@ -107,6 +108,7 @@ export default function App() {
   const [ingesting, setIngesting]     = useState(false);
   const [ingestResult, setIngestResult] = useState(null);
   const [activeTab, setActiveTab]     = useState("Evidence");
+  const [caseValid, setCaseValid] = useState(false);
   const [expanded, setExpanded]       = useState(null);
 
   useEffect(() => {
@@ -206,7 +208,8 @@ const runIngest = () => {
 
       <div style={{ maxWidth: 1200, margin: "0 auto", padding: "1.5rem 1.5rem" }}>
 
-        <CasePanel />
+        <CasePanel onValidityChange={setCaseValid} />
+        <KeywordPanel />
 
         {/* Stat cards */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12, marginBottom: 20 }}>
@@ -239,11 +242,12 @@ const runIngest = () => {
             />
             <button
               onClick={runIngest}
-              disabled={ingesting || !folderPath.trim()}
+              disabled={ingesting || !folderPath.trim() || !caseValid}
+              title={!caseValid ? "Fill in Case Number and Investigator Name first" : ""}
               style={{
                 padding: "9px 22px", borderRadius: 7, border: "none",
-                background: ingesting ? "#aaa" : OPP_BLUE,
-                color: "white", cursor: ingesting ? "not-allowed" : "pointer",
+                background: ingesting || !caseValid ? "#aaa" : OPP_BLUE,
+                color: "white", cursor: ingesting || !caseValid ? "not-allowed" : "pointer",
                 fontSize: 13, fontWeight: 500, whiteSpace: "nowrap"
               }}
             >
@@ -387,8 +391,22 @@ const runIngest = () => {
                               <Badge value={item.ai_relevance} {...rel} />
                             </td>
                             <td style={{ padding: "10px 12px", color: "#555" }}>{item.ai_category}</td>
-                            <td style={{ padding: "10px 12px", color: "#555", maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                              {item.ai_summary?.startsWith("AI error") ? <span style={{ color: "#aaa" }}>⚠ Pending AI</span> : item.ai_summary}
+                            <td style={{ padding: "10px 12px", borderBottom: "1px solid #f0f0f0", color: "#555", maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                              {(() => {
+                                const summary = item.ai_summary || '';
+                                const kwMatch = summary.match(/^\[KEYWORD: ([^\]]+)\]/);
+                                const cleanSummary = summary.replace(/^\[KEYWORD: [^\]]+\]\s*/, '');
+                                return (
+                                  <>
+                                    {kwMatch && (
+                                      <span style={{ background: "#FDE8E8", color: "#7B1C1C", border: "1px solid #F5C6C6", padding: "1px 7px", borderRadius: 10, fontSize: 11, fontWeight: 600, marginRight: 6, whiteSpace: "nowrap" }}>
+                                        🚨 {kwMatch[1]}
+                                      </span>
+                                    )}
+                                    {summary.startsWith("AI error") ? <span style={{ color: "#aaa" }}>⚠ Pending AI</span> : cleanSummary}
+                                  </>
+                                );
+                              })()}
                             </td>
                             <td style={{ padding: "10px 12px", color: "#888", whiteSpace: "nowrap", fontSize: 12 }}>
                               {item.modified_at ? new Date(item.modified_at).toLocaleDateString() : "—"}
@@ -418,7 +436,22 @@ const runIngest = () => {
         <div>
           <div style={{ fontSize: 11, fontWeight: 600, color: "#888", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 4 }}>AI Summary</div>
           <div style={{ fontSize: 13, color: "#333", lineHeight: 1.6 }}>
-            {item.ai_summary?.startsWith("AI error") ? "Pending AI" : item.ai_summary || "—"}
+            {(() => {
+              const summary = item.ai_summary || '';
+              const kwMatch = summary.match(/^\[KEYWORD: ([^\]]+)\]/);
+              const cleanSummary = summary.replace(/^\[KEYWORD: [^\]]+\]\s*/, '');
+              return (
+                <>
+                  {kwMatch && (
+                    <span style={{ display: "inline-block", background: "#FDE8E8", color: "#7B1C1C", border: "1px solid #F5C6C6", padding: "2px 10px", borderRadius: 10, fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
+                      🚨 Keyword triggered: {kwMatch[1]}
+                    </span>
+                  )}
+                  <br />
+                  {summary.startsWith("AI error") ? "Pending AI" : cleanSummary || "—"}
+                </>
+              );
+            })()}
           </div>
         </div>
         <div>
