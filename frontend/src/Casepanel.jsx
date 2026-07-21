@@ -82,7 +82,7 @@ export default function CasePanel({ onValidityChange }) {
           )}
           {!isValid && (
             <span style={{ fontSize: 12, color: "#c0392b" }}>
-              Fill in Case Number and Investigator Name to enable scanning
+              Fill in Case Information to enable scanning
             </span>
           )}
           {saved && (
@@ -99,14 +99,14 @@ export default function CasePanel({ onValidityChange }) {
         <div style={{ padding: "1.25rem 1.5rem" }}>
           {!isValid && (
             <div style={{ background: "#FEF3E2", border: "1px solid #FAD7A0", borderRadius: 8, padding: "10px 14px", marginBottom: 16, fontSize: 13, color: "#7A4F00" }}>
-              <strong>Scanning is disabled</strong> until a Case Number and Investigator Name are provided. This ensures all evidence scans are properly attributed for chain-of-custody purposes.
+              <strong>Scanning is disabled</strong> until a Case Information is provided. This ensures all evidence scans are properly attributed for chain-of-custody purposes.
             </div>
           )}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 14, marginBottom: 14 }}>
             {field("Case number",        "case_number",  "text", "e.g. OPP-2026-00142", true)}
             {field("Investigator",       "investigator", "text", "Full name",            true)}
-            {field("Unit / detachment",  "unit",         "text", "e.g. Digital Forensics")}
-            {field("Date opened",        "date_opened",  "date")}
+            {field("Unit / detachment",  "unit",         "text", "e.g. Digital Forensics", true)}
+            {field("Date opened",        "date_opened",  "date", true)}
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 14 }}>
             <label style={{ fontSize: 11, fontWeight: 600, color: "#888", textTransform: "uppercase", letterSpacing: "0.05em" }}>
