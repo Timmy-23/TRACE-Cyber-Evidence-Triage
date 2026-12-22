@@ -166,6 +166,13 @@ TRACE-Cyber-Evidence-Triage/
 
 ---
 
+## Contributors
+
+- **Olaleye Oluwatimilehin** ([@Timmy-23](https://github.com/Timmy-23)): Software development
+- **Hareshkumar Patel** ([@Haresh-8](https://github.com/Haresh-8)): Research, Compliance and Evaluation Lead
+
+---
+
 ## Security notes
 
 - All AI processing is on-premise — no data leaves the machine
